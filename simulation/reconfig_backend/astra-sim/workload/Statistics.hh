@@ -78,7 +78,8 @@ class Statistics {
     void record_start(std::shared_ptr<Chakra::ETFeederNode> node,
                       Tick start_time);
 
-    void record_end(std::shared_ptr<Chakra::ETFeederNode> node, Tick end_time);
+    void record_end(std::shared_ptr<Chakra::ETFeederNode> node, Tick end_time,
+                    bool completed = true);
 
     ~Statistics() {
         operator_statistics.clear();

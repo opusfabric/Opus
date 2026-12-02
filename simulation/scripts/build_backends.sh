@@ -36,5 +36,9 @@ build_backend() {
 
 echo "Building the Reconfigurable Network Backend..."
 build_backend "${RECONFIG_BACKEND}" "${RECONFIG_EXE}"
+ANALYTICAL_BACKEND="${OPUS_ROOT}/simulation/analytical_backend"
+ANALYTICAL_EXE="${ANALYTICAL_BACKEND}/build/astra_analytical/build/bin/AstraSim_Analytical_Reconfigurable"
+build_backend "${ANALYTICAL_BACKEND}" "${ANALYTICAL_EXE}"
 echo "Build completed successfully. Executables are located at:"
+echo " - Analytical Network Backend: ${ANALYTICAL_EXE}"
 echo " - Reconfigurable Network Backend: ${RECONFIG_EXE}"

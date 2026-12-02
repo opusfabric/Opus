@@ -18,6 +18,10 @@ MIXED_PRECISION=1
 PYTHON="${PYTHON:-python3}"
 SCALE_OUT_SWEEPS="${SCALE_OUT_SWEEPS:-12.5 25 50 100 200}"
 
+for bw in ${SCALE_OUT_SWEEPS}; do
+    rm -f "${RECONFIG_BACKEND}/examples/llama_dp${DP}_pp${PP}_tp${TP}_batch_256_mb-1_96stack_seq4096_${bw}BW/bandwidth_results_for_sheet_import.txt.complete.json"
+done
+
 if ! command -v "${PYTHON}" >/dev/null 2>&1; then
     echo "Error: Python interpreter not found: ${PYTHON}" >&2
     exit 2

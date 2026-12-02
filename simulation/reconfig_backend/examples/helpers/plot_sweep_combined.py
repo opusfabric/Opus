@@ -4,10 +4,15 @@ from matplotlib.ticker import FormatStrFormatter, MultipleLocator
 import os
 import sys
 import re
+from result_artifacts import require_complete, require_baselines
+
+ALLOW_ARCHIVED = False
 
 
 def parse_results(filepath):
     """Parse the EPS and reconfigurable-backend results file."""
+    if not ALLOW_ARCHIVED:
+        require_complete(filepath)
     with open(filepath, "r") as f:
         lines = f.readlines()
 
@@ -52,6 +57,8 @@ def parse_results(filepath):
 
             reconfig_count[latency_str] += 1
 
+    if not ALLOW_ARCHIVED:
+        require_baselines(eps, ideal, reconfig_realtime, reconfig_preplanned, filepath)
     return eps, ideal, reconfig_realtime, reconfig_preplanned
 
 
@@ -76,7 +83,7 @@ def find_result_file(folder_path, preferred_name):
         return preferred_path
 
     legacy_path = os.path.join(folder_path, "results_for_sheet_import.txt")
-    if os.path.isfile(legacy_path):
+    if ALLOW_ARCHIVED and os.path.isfile(legacy_path):
         return legacy_path
 
     return None
@@ -139,7 +146,7 @@ LINESTYLES = {
 }
 
 
-def plot_combined(folder_path, bw_latency_str="10 ms", output_path=None):
+def plot_combined(folder_path, bw_latency_str="10 ms", output_path=None, bandwidths=None):
     """Plot reconfig latency and bandwidth sweep side by side with shared legend on top."""
 
     matplotlib.rcParams.update({"font.size": 14})
@@ -206,6 +213,13 @@ def plot_combined(folder_path, bw_latency_str="10 ms", output_path=None):
 
     # ── Right plot: Bandwidth Sweep ───────────────────────────────────────
     variants = find_bandwidth_variants(folder_path)
+    if bandwidths is not None:
+        missing = set(bandwidths) - variants.keys()
+        if missing:
+            raise RuntimeError(f"Missing bandwidth results: {sorted(missing)}")
+        variants = {bw: variants[bw] for bw in bandwidths}
+    if not variants:
+        raise RuntimeError("No completed bandwidth sweep results found")
 
     if variants:
         bandwidths_gb = sorted(variants.keys())
@@ -222,7 +236,7 @@ def plot_combined(folder_path, bw_latency_str="10 ms", output_path=None):
             anal, base, rec_rt, rec_pp = parse_results(res_path)
 
             if bw_latency_str not in rec_rt or bw_latency_str not in rec_pp:
-                continue
+                raise RuntimeError(f"Missing {bw_latency_str} result in {res_path}")
 
             plotted_bandwidths_gb.append(bw_gb)
             raw_data.append({
@@ -283,7 +297,7 @@ def plot_combined(folder_path, bw_latency_str="10 ms", output_path=None):
     if output_path is None:
         output_path = os.path.join(os.path.dirname(folder_path), "sweep_combined_plot.pdf")
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
-    plt.show()
+    plt.close(fig)
     print(f"Saved plot to {output_path}")
 
 
@@ -294,11 +308,14 @@ if __name__ == "__main__":
     parser.add_argument("folder_path", help="Path to the results folder")
     parser.add_argument("--bw-latency", default="10 ms", help="Reconfiguration latency for bandwidth plot (default: '10 ms')")
     parser.add_argument("--output", default=None, help="Output file path")
+    parser.add_argument("--bandwidths", nargs="+", type=float)
+    parser.add_argument("--allow-archived", action="store_true", help="Explicitly plot archived tables without completion checks")
     args = parser.parse_args()
+    ALLOW_ARCHIVED = args.allow_archived
 
     folder_path = os.path.abspath(args.folder_path)
     if not os.path.isdir(folder_path):
         print(f"Error: folder not found: {folder_path}")
         sys.exit(1)
 
-    plot_combined(folder_path, bw_latency_str=args.bw_latency, output_path=args.output)
+    plot_combined(folder_path, bw_latency_str=args.bw_latency, output_path=args.output, bandwidths=args.bandwidths)

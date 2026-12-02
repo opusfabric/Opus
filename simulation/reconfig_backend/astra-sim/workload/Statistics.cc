@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cassert>
 #include <map>
+#include <cstdio>
 #include <unordered_map>
 #include <vector>
 
@@ -36,9 +37,29 @@ void Statistics::record_start(std::shared_ptr<Chakra::ETFeederNode> node,
 }
 
 void Statistics::record_end(std::shared_ptr<Chakra::ETFeederNode> node,
-                            Tick end_time) {
+                            Tick end_time, bool completed) {
     const NodeId& node_id = node->id();
-    this->get_operator_statistics(node_id).end_time = end_time;
+    auto& stat = this->get_operator_statistics(node_id);
+    stat.end_time = end_time;
+    // Stable completed-operation records for the Figure 4(d) phase analysis.
+    // Emit after completion: issue attempts can precede successful scheduling.
+    if (completed && workload->sys->trace_enabled && stat.type == OperatorStatistics::OperatorType::COMM) {
+        const bool collective = node->type() == ChakraNodeType::COMM_COLL_NODE;
+        const char kind = collective ? 'C' :
+            (node->type() == ChakraNodeType::COMM_SEND_NODE ? 'S' : 'R');
+        const int rank = workload->sys->id;
+        const auto group = collective ? node->pg_name<std::string>("-1") : "-1";
+        // One stdio write prevents interleaving with the asynchronous log sink.
+        std::printf("OPUS_COMM %d %llu %llu %llu %c %s %u %u %u %llu\n",
+                    rank, static_cast<unsigned long long>(node_id),
+                    static_cast<unsigned long long>(stat.start_time),
+                    static_cast<unsigned long long>(end_time), kind,
+                    group.empty() ? "-1" : group.c_str(),
+                    collective ? static_cast<uint32_t>(rank) : node->comm_src<uint32_t>(rank),
+                    collective ? static_cast<uint32_t>(rank) : node->comm_dst<uint32_t>(rank),
+                    collective ? 0 : node->comm_tag<uint32_t>(0),
+                    static_cast<unsigned long long>(node->comm_size<uint64_t>(0)));
+    }
 }
 
 Statistics::OperatorStatistics::OperatorType Statistics::OperatorStatistics::

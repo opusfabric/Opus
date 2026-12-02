@@ -93,6 +93,8 @@ if __name__ == "__main__":
     tp_groups = parse_tp_groups(file_path)
     comm_groups = parse_comm_groups(file_path, tp_groups)
     changed_groups = changed_comm_groups(comm_groups)
+    if not changed_groups:
+        raise SystemExit('No provisioning events found; set \"trace-enabled\": 1 in system.json and rerun.')
     # for rank, changes in changed_groups.items():
     #     print(f"Rank {rank}:")
     #     for idx, group_id in changes.items():

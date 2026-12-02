@@ -485,7 +485,7 @@ bool Workload::issue(shared_ptr<Chakra::FeederV3::ETFeederNode> node) {
             if (!success) {
                 hw_resource->release(node);
                 this->et_feeder->getDependancyResolver().push_back_node(node->id());
-                stats->record_end(node, Sys::boostedTick());
+                stats->record_end(node, Sys::boostedTick(), false);
                 if (this->sys->track_local_mem) {
                     this->local_mem_usage_tracker->recordEnd(
                         node, Sys::boostedTick());

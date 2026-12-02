@@ -22,6 +22,7 @@ if [[ ! -x "${RECONFIG_EXE}" || ! -x "${ANALYTICAL_EXE}" ]]; then
 fi
 
 OUT_DIR="${RECONFIG_BACKEND}/examples/gb200_stg_dp${DP}_pp${PP}_tp${TP}_batch_256_mb-1_96stack_seq4096_${SCALE_OUT_BW}BW"
+rm -f "${OUT_DIR}/latency_results_for_sheet_import.txt.complete.json"
 if [[ ! -f "${OUT_DIR}/workload.0.et" ||
       ! -f "${OUT_DIR}/run_network_reconfig.sh" ||
       ! -f "${OUT_DIR}/run_network_analytical.sh" ||

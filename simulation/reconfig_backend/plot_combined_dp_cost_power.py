@@ -6,6 +6,11 @@ from seaborn import color_palette
 import os
 import sys
 import re
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent / "examples/helpers"))
+from result_artifacts import require_complete, require_baselines
+
+ALLOW_ARCHIVED = False
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Plot styling
@@ -42,6 +47,8 @@ TOPOLOGY_COLORS = color_palette("Set2", 3)
 
 def parse_results(filepath):
     """Parse the EPS and reconfigurable-backend results file."""
+    if not ALLOW_ARCHIVED:
+        require_complete(filepath)
     with open(filepath, "r") as f:
         lines = f.readlines()
 
@@ -82,6 +89,8 @@ def parse_results(filepath):
                 reconfig_preplanned[latency_str] = value
             reconfig_count[latency_str] += 1
 
+    if not ALLOW_ARCHIVED:
+        require_baselines(eps, ideal, reconfig_realtime, reconfig_preplanned, filepath)
     return eps, ideal, reconfig_realtime, reconfig_preplanned
 
 
@@ -182,7 +191,7 @@ def get_cost_power_h200(total_server, num_gpu_per_server=8):
     switch_port_power = 2524 / 64  # https://www.fs.com/products/149853.html
     ocs_port_power = 75 / 192  # polatis 6000N
 
-    transceiver_cost = 879
+    transceiver_cost = 719  # H200 / 400G, paper Table 2
     switch_port_cost = 37299 / 64  # https://www.fs.com/products/149853.html
     ocs_port_cost = 520
 
@@ -262,7 +271,7 @@ def get_cost_power_gb200(total_server, num_gpu_per_server=32):
 def plot_combined(dp_folder_1, dp_folder_2, latency_str="10 ms",
                   hw1_servers=[32, 64, 128, 256], hw1_gpu_per_server=8, hw1_name="H200", hw1_bw=50,
                   hw2_servers=[8, 16, 32, 64], hw2_gpu_per_server=32, hw2_name="GB200", hw2_bw=100,
-                  output_path=None):
+                  output_path=None, dp_values=None):
     """
     Create a 2-column, 3-row figure:
     - Row 1: Performance (step latency) at fixed BW and reconfig latency
@@ -292,17 +301,24 @@ def plot_combined(dp_folder_1, dp_folder_2, latency_str="10 ms",
 
         if dp_folder and os.path.isdir(dp_folder):
             variants, pp, tp = find_dp_variants(dp_folder, target_bw=target_bw)
+            if dp_values is not None:
+                missing = set(dp_values) - variants.keys()
+                if missing:
+                    raise RuntimeError(f"Missing DP results: {sorted(missing)}")
+                variants = {dp: variants[dp] for dp in dp_values}
+            if not variants:
+                raise RuntimeError("No completed DP sweep results found")
 
             if variants:
-                dp_values = sorted(variants.keys())
+                selected_dps = sorted(variants.keys())
 
-                for dp in dp_values:
+                for dp in selected_dps:
                     folder = variants[dp]
                     results_path = os.path.join(folder, "results_for_sheet_import.txt")
                     analytical, baseline, reconfig_rt, reconfig_pp = parse_results(results_path)
 
-                    if latency_str not in reconfig_rt:
-                        continue
+                    if latency_str not in reconfig_rt or latency_str not in reconfig_pp:
+                        raise RuntimeError(f"Missing {latency_str} result in {results_path}")
 
                     raw_data.append({
                         "dp": dp,
@@ -402,7 +418,7 @@ def plot_combined(dp_folder_1, dp_folder_2, latency_str="10 ms",
     if output_path is None:
         output_path = "combined_perf_cost_power.pdf"
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
-    plt.show()
+    plt.close(fig)
     print(f"Saved plot to {output_path}")
 
 
@@ -416,10 +432,13 @@ if __name__ == "__main__":
     parser.add_argument("--bw1", type=float, default=50, help="Bandwidth in GB for H200 (default: 50)")
     parser.add_argument("--bw2", type=float, default=100, help="Bandwidth in GB for GB200 (default: 100)")
     parser.add_argument("--output", default=None, help="Output file path")
+    parser.add_argument("--dp-values", nargs="+", type=int)
+    parser.add_argument("--allow-archived", action="store_true")
     args = parser.parse_args()
+    ALLOW_ARCHIVED = args.allow_archived
 
     folder_1 = os.path.abspath(args.dp_folder_1)
     folder_2 = os.path.abspath(args.dp_folder_2)
 
     plot_combined(folder_1, folder_2, latency_str=args.latency,
-                  hw1_bw=args.bw1, hw2_bw=args.bw2, output_path=args.output)
+                  hw1_bw=args.bw1, hw2_bw=args.bw2, output_path=args.output, dp_values=args.dp_values)

@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
 SCRIPT_DIR=$(dirname "$(realpath "$0")")
 OPUS_ROOT="$(realpath ${SCRIPT_DIR:?}/../../..)"
 
@@ -14,7 +16,7 @@ if [ ! -d "${DP_1}" ] || [ ! -d "${DP_2}" ]; then
 fi
 
 
-python ${PLOT_SCRIPT} --latency '10 ms' --bw1 "50" --bw2 "100" --output ${SCRIPT_DIR}/fig15.pdf ${DP_1} ${DP_2}
+"${PYTHON:-python3}" "${PLOT_SCRIPT}" --dp-values 2 4 8 16 --latency '10 ms' --bw1 "50" --bw2 "100" --output ${SCRIPT_DIR}/fig15.pdf ${DP_1} ${DP_2}
 
 if [ ! -f "${SCRIPT_DIR}/fig15.pdf" ]; then
     echo "Error: Expected output file not found at ${SCRIPT_DIR}/fig15.pdf"

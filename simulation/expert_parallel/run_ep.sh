@@ -22,8 +22,8 @@ require_binary() {
 }
 
 run_source() {
-    local directory=$1
-    "${PYTHON}" "${EXAMPLES}/large_scale_ep_sweeps/sweep_ep.py" \
+    local directory=$1 generator=$2
+    "${PYTHON}" "${EXAMPLES}/${generator}/sweep_ep.py" \
         --config "${EXAMPLES}/${directory}/config.json" run --rerun
 }
 
@@ -43,10 +43,12 @@ run_paper_case() {
         exit 2
     fi
 
-    run_source "${original}"
-    run_source "${scaleout}"
+    rm -f "${EXAMPLES}/${size}.complete.json"
+    run_source "${original}" large_scale_ep_sweeps
+    run_source "${scaleout}" large_scale_ep_sweeps_scaleout
     "${PYTHON}" "${EXAMPLES}/${final}/run_full_bw_eps.py" all \
         --baseline constrained --rerun --stat max
+    "${PYTHON}" "${SCRIPT_DIR}/plot_fig14.py" --mark "${size}"
 }
 
 plot_archived() {
@@ -77,12 +79,16 @@ case "${action}" in
         require_binary AstraSim_Analytical_Reconfigurable
         run_paper_case 256
         run_paper_case 512
+        "${PYTHON}" "${SCRIPT_DIR}/plot_fig14.py"
         ;;
     plot)
+        "${PYTHON}" "${SCRIPT_DIR}/plot_fig14.py"
+        ;;
+    plot-archived)
         plot_archived
         ;;
     *)
-        echo "Usage: $0 [smoke|256|512|all|plot]" >&2
+        echo "Usage: $0 [smoke|256|512|all|plot|plot-archived]" >&2
         exit 2
         ;;
 esac

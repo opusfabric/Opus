@@ -20,6 +20,7 @@ cd ${RECONFIG_BACKEND}
 
 for DP in ${DP_SWEEP[@]}; do
     OUT_DIR=${RECONFIG_BACKEND}/examples/gb200_stg_dp${DP}_pp${PP}_tp${TP}_batch_256_mb-1_96stack_seq4096_${SCALE_OUT_SWEEPS}BW
+    rm -f "${OUT_DIR}/results_for_sheet_import.txt.complete.json"
     LAST_RANK=$((DP * TP * PP - 1))
     if [[ -s "${OUT_DIR}/workload.0.et" &&
           -s "${OUT_DIR}/workload.${LAST_RANK}.et" &&
@@ -45,7 +46,7 @@ for DP in ${DP_SWEEP[@]}; do
 
     RUN_HELPER=${RECONFIG_BACKEND}/examples/helpers/run_helper.py
 
-    "${PYTHON}" "${RUN_HELPER}" . --reconfig-times 0,0.01
+    "${PYTHON}" "${RUN_HELPER}" . --reconfig-times 0,0.01 --include-analytical
 
     if [[ ! -s "results_for_sheet_import.txt" ]]; then
         echo "Error: Expected output file not found in ${OUT_DIR}"

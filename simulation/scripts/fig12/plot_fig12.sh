@@ -15,7 +15,7 @@ if [ ! -d "${CENTER_RUN_DIR}" ]; then
     exit 1
 fi
 
-"${PYTHON}" "${PLOT_SCRIPT}" "${CENTER_RUN_DIR}" --output "${SCRIPT_DIR}/fig12.pdf"
+"${PYTHON}" "${PLOT_SCRIPT}" "${CENTER_RUN_DIR}" --bandwidths 12.5 25 50 100 200 --output "${SCRIPT_DIR}/fig12.pdf"
 
 if [ ! -f "${SCRIPT_DIR}/fig12.pdf" ]; then
     echo "Error: Expected output file not found at ${SCRIPT_DIR}/fig12.pdf"

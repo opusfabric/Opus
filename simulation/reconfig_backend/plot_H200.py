@@ -17,7 +17,7 @@ transceiver_power = 10 #https://www.fs.com/products/110530.html?attribute=94270&
 switch_port_power = 2524/64 #https://www.fs.com/products/149853.html?now_cid=3255
 ocs_port_power = 75/192 # polatis 6000N
 
-transceiver_cost = 879 #https://www.fs.com/products/229253.html?now_cid=4089
+transceiver_cost = 719 #https://www.fs.com/products/229253.html?now_cid=4089
 
 # US$ 149939.00
 switch_port_cost_fat_tree = 37299/64 # 16 * 16 / 2 port, https://www.fs.com/products/149853.html?now_cid=3255

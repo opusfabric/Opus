@@ -17,6 +17,7 @@ SCALE_OUT_SWEEPS="50"
 cd "${RECONFIG_BACKEND}"
 
 OUT_DIR=${RECONFIG_BACKEND}/examples/llama_dp${DP}_pp${PP}_tp${TP}_batch_256_mb-1_96stack_seq4096_${SCALE_OUT_SWEEPS}BW
+rm -f "${OUT_DIR}/latency_results_for_sheet_import.txt.complete.json"
 if [ -d "${OUT_DIR}" ] && [ -f "${OUT_DIR}/workload.0.et" ]; then
     echo "Output directory ${OUT_DIR} already exists with expected workload. Skipping generation."
     echo "WARNING: for a fresh run, please delete the existing output directory at ${OUT_DIR} and re-run this script."
@@ -35,7 +36,7 @@ echo "Using Run Helper to run all experiments in ${OUT_DIR}"
 
 RUN_HELPER=${RECONFIG_BACKEND}/examples/helpers/run_helper.py
 
-"${PYTHON}" "${RUN_HELPER}" . --reconfig-times 0,0.01,0.05,0.1,0.25,0.5,0.75,1 \
+"${PYTHON}" "${RUN_HELPER}" . --reconfig-times 0,0.01,0.05,0.1,0.25,0.5,0.75,1 --include-analytical \
     --output latency_results_for_sheet_import.txt
 
 if [ ! -f "latency_results_for_sheet_import.txt" ]; then

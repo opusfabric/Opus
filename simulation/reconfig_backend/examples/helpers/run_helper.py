@@ -6,6 +6,10 @@ import glob
 import json
 import os
 import resource
+import re
+from pathlib import Path
+
+from result_artifacts import complete, invalidate
 import subprocess
 
 import yaml
@@ -88,7 +92,13 @@ def extract_last_cycles(file_path):
     return last_cycles, last_exposed, sys0_cycles, sys0_exposed
 
 
-def _result(log_path):
+def _result(log_path, expected_ranks=None):
+    if expected_ranks is not None:
+        with open(log_path) as stream:
+            ranks = {int(match.group(1)) for line in stream
+                     if (match := re.search(r"sys\[(\d+)\] finished,", line))}
+        if ranks != set(range(expected_ranks)):
+            raise RuntimeError(f"Incomplete simulator run in {log_path}: {len(ranks)}/{expected_ranks} ranks finished")
     cycles, exposed, sys0_cycles, sys0_exposed = extract_last_cycles(log_path)
     if cycles is None or sys0_cycles is None:
         raise RuntimeError(
@@ -116,6 +126,15 @@ def run_with_reconfig_times(reconfig_times, base_dir):
     """
     prepare_simulation(base_dir)
     results = {}
+    with open(os.path.join(base_dir, "network.yml")) as stream:
+        expected_ranks = int(yaml.safe_load(stream)["npus_count"][0])
+    with open(os.path.join(base_dir, "system.json")) as stream:
+        system = json.load(stream)
+    if any(seconds > 0 for seconds in reconfig_times) and not system.get("trace-enabled"):
+        system["trace-enabled"] = 1
+        with open(os.path.join(base_dir, "system.json"), "w") as stream:
+            json.dump(system, stream, indent=2)
+        print('Enabled provisioning traces in system.json')
     network_file = os.path.join(base_dir, "network.yml")
 
     for seconds in reconfig_times:
@@ -128,6 +147,7 @@ def run_with_reconfig_times(reconfig_times, base_dir):
 
         is_zero_delay = abs(seconds) < 1e-12
         environment = os.environ.copy()
+        environment.pop("OPUS_SKIP_PROVISION", None)
         if is_zero_delay:
             environment["OPUS_SKIP_PROVISION"] = "1"
 
@@ -140,11 +160,11 @@ def run_with_reconfig_times(reconfig_times, base_dir):
         )
 
         results[seconds] = {
-            "no_provision": _result(os.path.join(base_dir, "debug_no_provision.txt")),
+            "no_provision": _result(os.path.join(base_dir, "debug_no_provision.txt"), expected_ranks),
             "provision": (
                 None
                 if is_zero_delay
-                else _result(os.path.join(base_dir, "debug_provision.txt"))
+                else _result(os.path.join(base_dir, "debug_provision.txt"), expected_ranks)
             ),
         }
 
@@ -164,7 +184,9 @@ def run_analytical(base_dir):
     baseline_log = os.path.join(base_dir, "debug_baseline.txt")
     if not os.path.isfile(analytical_log) or not os.path.isfile(baseline_log):
         raise RuntimeError("Analytical launcher did not produce both result logs")
-    return _result(analytical_log), _result(baseline_log)
+    with open(os.path.join(base_dir, "network.yml")) as stream:
+        expected_ranks = int(yaml.safe_load(stream)["npus_count"][0])
+    return _result(analytical_log, expected_ranks), _result(baseline_log, expected_ranks)
 
 
 def _write_result(stream, result):
@@ -241,7 +263,17 @@ def main():
     )
     args = parser.parse_args()
 
+    output_path = Path(args.output or "results_for_sheet_import.txt")
+    if not output_path.is_absolute():
+        output_path = Path(args.base_dir) / output_path
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    invalidate(output_path)
+
     reconfig_times = [float(value) for value in args.reconfig_times.split(",")]
+    if not reconfig_times or 0 not in reconfig_times or any(value < 0 for value in reconfig_times):
+        parser.error("reconfig-times must contain zero and nonnegative delays")
+    if len(set(reconfig_times)) != len(reconfig_times):
+        parser.error("reconfig-times must be unique")
     results = run_with_reconfig_times(reconfig_times, args.base_dir)
 
     eps = next(
@@ -291,10 +323,10 @@ def main():
             baseline["exposed_cycles"],
         )
 
-    output_path = args.output or "results_for_sheet_import.txt"
-    if not os.path.isabs(output_path):
-        output_path = os.path.join(args.base_dir, output_path)
-    write_result_for_sheet_import(results, output_path, analytical, baseline)
+    temporary = Path(str(output_path) + ".tmp")
+    write_result_for_sheet_import(results, temporary, analytical, baseline)
+    temporary.replace(output_path)
+    complete(output_path, reconfig_times=reconfig_times, include_analytical=args.include_analytical)
     print(f"Wrote {output_path}")
 
 
